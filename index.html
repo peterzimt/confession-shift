@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Confession Shift — Improv Game</title>
+<style>
+  :root {
+    --bg: #0e0b1a;
+    --bg2: #161028;
+    --card: #1d1736;
+    --card2: #251d44;
+    --accent: #ff5d8f;
+    --accent2: #6c63ff;
+    --gold: #ffd166;
+    --text: #f3f0ff;
+    --muted: #b3aad6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(1200px 800px at 20% -10%, #2a1f52 0%, var(--bg) 55%),
+                radial-gradient(1000px 700px at 110% 10%, #3a1640 0%, transparent 60%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px;
+    overflow-x: hidden;
+  }
+  header {
+    text-align: center;
+    margin-bottom: 18px;
+  }
+  h1 {
+    font-size: clamp(28px, 5vw, 52px);
+    letter-spacing: 1px;
+    text-shadow: 0 4px 24px rgba(255,93,143,.35);
+  }
+  h1 .em { color: var(--accent); }
+  .tag { color: var(--muted); font-size: clamp(13px, 2vw, 18px); margin-top: 4px; }
+
+  .toolbar {
+    display: flex; justify-content: center; gap: 14px; flex-wrap: wrap;
+    margin: 18px 0 28px;
+  }
+  button {
+    font-family: inherit;
+    cursor: pointer;
+    border: none;
+    border-radius: 14px;
+    font-weight: 700;
+    transition: transform .12s ease, box-shadow .12s ease, filter .12s ease;
+  }
+  button:active { transform: translateY(2px) scale(.99); }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    padding: 16px 32px;
+    font-size: clamp(16px, 2.4vw, 22px);
+    box-shadow: 0 10px 30px rgba(108,99,255,.4);
+  }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-ghost {
+    background: rgba(255,255,255,.06);
+    color: var(--text);
+    padding: 14px 22px;
+    font-size: 15px;
+    border: 1px solid rgba(255,255,255,.12);
+  }
+
+  /* Scene banner */
+  .scene {
+    max-width: 1000px; margin: 0 auto 26px;
+    background: linear-gradient(135deg, var(--card), var(--card2));
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 22px;
+    padding: 24px 28px;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,.4);
+    display: none;
+  }
+  .scene.show { display: block; animation: pop .35s ease; }
+  .scene .label { color: var(--gold); font-size: 13px; letter-spacing: 2px; text-transform: uppercase; }
+  .scene .rel { font-size: clamp(20px, 3.4vw, 34px); font-weight: 800; margin: 6px 0 10px; }
+  .scene .sit { font-size: clamp(15px, 2.2vw, 22px); color: var(--muted); }
+
+  /* Players */
+  .stage {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 22px;
+    max-width: 1100px;
+    margin: 0 auto;
+    display: none;
+  }
+  .stage.show { display: grid; }
+  @media (max-width: 720px) { .stage { grid-template-columns: 1fr; } }
+
+  .player {
+    background: linear-gradient(160deg, var(--card), var(--card2));
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 22px;
+    padding: 22px;
+    text-align: center;
+    box-shadow: 0 16px 40px rgba(0,0,0,.35);
+  }
+  .player h2 {
+    font-size: clamp(22px, 3vw, 30px);
+    margin-bottom: 4px;
+  }
+  .player .role { color: var(--muted); font-size: 15px; min-height: 20px; margin-bottom: 14px; }
+
+  /* Wheel */
+  .wheel-wrap { position: relative; width: 240px; height: 240px; margin: 0 auto 16px; }
+  .pointer {
+    position: absolute; top: -6px; left: 50%; transform: translateX(-50%);
+    width: 0; height: 0;
+    border-left: 14px solid transparent;
+    border-right: 14px solid transparent;
+    border-top: 24px solid var(--gold);
+    z-index: 3;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,.5));
+  }
+  .wheel {
+    width: 100%; height: 100%; border-radius: 50%;
+    border: 8px solid rgba(255,255,255,.1);
+    transition: transform 4s cubic-bezier(.17,.67,.18,1);
+    position: relative;
+    box-shadow: inset 0 0 30px rgba(0,0,0,.5), 0 8px 24px rgba(0,0,0,.4);
+  }
+  .wheel-hub {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    width: 40px; height: 40px; border-radius: 50%;
+    background: var(--gold); z-index: 2;
+    box-shadow: 0 0 0 4px rgba(0,0,0,.3);
+  }
+
+  /* Result card */
+  .result {
+    background: rgba(0,0,0,.25);
+    border-radius: 16px;
+    padding: 16px;
+    min-height: 110px;
+    display: flex; flex-direction: column; justify-content: center; gap: 10px;
+  }
+  .result .emotion {
+    display: inline-block;
+    align-self: center;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff; font-weight: 800;
+    padding: 6px 16px; border-radius: 999px;
+    font-size: 15px; letter-spacing: 1px; text-transform: uppercase;
+  }
+  .result .confession {
+    font-size: clamp(16px, 2.2vw, 20px);
+    font-style: italic;
+    line-height: 1.35;
+  }
+  .result .placeholder { color: var(--muted); font-size: 15px; }
+
+  .spin-btn {
+    margin-top: 14px;
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    color: #fff;
+    padding: 14px 26px;
+    font-size: 17px;
+    width: 100%;
+  }
+  .spin-btn:disabled { filter: grayscale(.6) brightness(.7); cursor: not-allowed; }
+
+  .hint {
+    text-align: center; color: var(--muted); font-size: 14px;
+    max-width: 760px; margin: 30px auto 0; line-height: 1.5;
+  }
+
+  @keyframes pop { from { transform: scale(.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes flash { 0%,100%{ box-shadow: 0 16px 40px rgba(0,0,0,.35);} 50%{ box-shadow: 0 0 0 3px var(--gold), 0 16px 40px rgba(0,0,0,.35);} }
+  .player.reveal { animation: flash .6s ease 2; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>🎭 CONFESSION <span class="em">SHIFT</span></h1>
+    <div class="tag">Start a normal scene. Then spin for a secret confession + emotion that flips everything.</div>
+  </header>
+
+  <div class="toolbar">
+    <button class="btn-primary" id="startBtn">▶ Start Game</button>
+    <button class="btn-ghost" id="newSceneBtn" style="display:none">🔀 New Scene</button>
+  </div>
+
+  <section class="scene" id="scene">
+    <div class="label">The Scene</div>
+    <div class="rel" id="relText">—</div>
+    <div class="sit" id="sitText">—</div>
+  </section>
+
+  <section class="stage" id="stage">
+    <div class="player" id="p1">
+      <h2 id="p1name">Player 1</h2>
+      <div class="role" id="p1role"></div>
+      <div class="wheel-wrap">
+        <div class="pointer"></div>
+        <div class="wheel" id="p1wheel"><div class="wheel-hub"></div></div>
+      </div>
+      <div class="result" id="p1result">
+        <span class="placeholder">Play the scene normally… then spin when the host calls <b>CONFESSION!</b></span>
+      </div>
+      <button class="spin-btn" data-player="1">🎡 Spin Confession</button>
+    </div>
+
+    <div class="player" id="p2">
+      <h2 id="p2name">Player 2</h2>
+      <div class="role" id="p2role"></div>
+      <div class="wheel-wrap">
+        <div class="pointer"></div>
+        <div class="wheel" id="p2wheel"><div class="wheel-hub"></div></div>
+      </div>
+      <div class="result" id="p2result">
+        <span class="placeholder">Play the scene normally… then spin when the host calls <b>CONFESSION!</b></span>
+      </div>
+      <button class="spin-btn" data-player="2">🎡 Spin Confession</button>
+    </div>
+  </section>
+
+  <p class="hint">
+    <b>How to play:</b> Read the scene aloud and improvise naturally. At a random moment the host shouts
+    <b>"CONFESSION!"</b> — each player hits their wheel, then delivers the revealed secret in the revealed emotion,
+    changing the direction of the scene.
+  </p>
+
+<script>
+  const NAMES = [
+    "Mateo","Lucía","Diego","Sofía","Hugo","Valentina","Bruno","Carla",
+    "Iker","Noa","Leo","Emma","Pablo","Daniela","Marco","Alba",
+    "Theo","Nora","Adrián","Vera"
+  ];
+
+  const RELATIONSHIPS = [
+    "Two old friends reuniting",
+    "A couple on a first date",
+    "Coworkers stuck on a project",
+    "Siblings sharing an inheritance",
+    "Strangers seated next to each other",
+    "Boss and a nervous employee",
+    "Two rivals forced to team up",
+    "Ex-partners who bumped into each other",
+    "A mentor and their student",
+    "Roommates with a problem to solve",
+    "A doctor and a worried patient",
+    "Two members of a secret club"
+  ];
+
+  const SITUATIONS = [
+    "waiting for a delayed train",
+    "stuck in an elevator",
+    "cooking dinner together",
+    "lost on a hiking trail",
+    "closing up the shop late at night",
+    "sitting in a hospital waiting room",
+    "on a long road trip",
+    "preparing for a big interview",
+    "at a funeral for someone they barely knew",
+    "camping during a storm",
+    "moving into a new apartment",
+    "trapped at a boring office party"
+  ];
+
+  const CONFESSIONS = [
+    "I didn't actually come here by accident…",
+    "I've been lying to you for months…",
+    "I'm not who you think I am…",
+    "I caused what happened…",
+    "I've been recording this whole conversation…",
+    "I read your messages…",
+    "I never paid back the money…",
+    "I'm the one who told them everything…",
+    "I've secretly been in love with you…",
+    "I'm leaving, and I'm not coming back…",
+    "That was never really an accident…",
+    "I've been pretending the whole time…",
+    "I know your biggest secret…",
+    "I'm the reason you got that job… and the reason you'll lose it…"
+  ];
+
+  const EMOTIONS = [
+    "Comedic","Furious","Heartbroken","Manipulative","Terrified",
+    "Cold & calm","Dramatic","Joyful","Guilty","Seductive",
+    "Hysterical","Vulnerable"
+  ];
+
+  const WHEEL_COLORS = ["#ff5d8f","#6c63ff","#ffd166","#06d6a0","#118ab2","#ef476f","#9b5de5","#f15bb5"];
+
+  const $ = id => document.getElementById(id);
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+  const pickTwo = arr => {
+    const a = pick(arr);
+    let b = pick(arr);
+    while (b === a) b = pick(arr);
+    return [a, b];
+  };
+
+  const spinning = { 1: false, 2: false };
+
+  function paintWheel(el) {
+    const n = WHEEL_COLORS.length;
+    const step = 360 / n;
+    const stops = WHEEL_COLORS.map((c, i) => `${c} ${i*step}deg ${(i+1)*step}deg`).join(", ");
+    el.style.background = `conic-gradient(${stops})`;
+    el.style.transform = "rotate(0deg)";
+    el._rot = 0;
+  }
+
+  function newScene() {
+    const [n1, n2] = pickTwo(NAMES);
+    const rel = pick(RELATIONSHIPS);
+    const sit = pick(SITUATIONS);
+
+    $("relText").textContent = rel;
+    $("sitText").textContent = "Situation: " + sit + ".";
+
+    $("p1name").textContent = n1;
+    $("p2name").textContent = n2;
+    $("p1role").textContent = "";
+    $("p2role").textContent = "";
+
+    resetResult(1);
+    resetResult(2);
+
+    $("scene").classList.add("show");
+    $("stage").classList.add("show");
+    $("newSceneBtn").style.display = "inline-block";
+    $("startBtn").textContent = "▶ Restart";
+  }
+
+  function resetResult(p) {
+    $("p"+p+"result").innerHTML =
+      '<span class="placeholder">Play the scene normally… then spin when the host calls <b>CONFESSION!</b></span>';
+    const btns = document.querySelectorAll('.spin-btn[data-player="'+p+'"]');
+    btns.forEach(b => b.disabled = false);
+    paintWheel($("p"+p+"wheel"));
+  }
+
+  function spin(p) {
+    if (spinning[p]) return;
+    spinning[p] = true;
+
+    const wheel = $("p"+p+"wheel");
+    const btn = document.querySelector('.spin-btn[data-player="'+p+'"]');
+    btn.disabled = true;
+
+    const confession = pick(CONFESSIONS);
+    const emotion = pick(EMOTIONS);
+
+    const turns = 4 + Math.floor(Math.random() * 4);
+    const extra = Math.floor(Math.random() * 360);
+    const target = (wheel._rot || 0) + turns * 360 + extra;
+    wheel._rot = target;
+    wheel.style.transform = "rotate(" + target + "deg)";
+
+    setTimeout(() => {
+      $("p"+p+"result").innerHTML =
+        '<span class="emotion">' + emotion + '</span>' +
+        '<span class="confession">&ldquo;' + confession + '&rdquo;</span>';
+      const card = $("p"+p);
+      card.classList.remove("reveal");
+      void card.offsetWidth;
+      card.classList.add("reveal");
+      spinning[p] = false;
+    }, 4100);
+  }
+
+  $("startBtn").addEventListener("click", newScene);
+  $("newSceneBtn").addEventListener("click", newScene);
+  document.querySelectorAll(".spin-btn").forEach(b =>
+    b.addEventListener("click", () => spin(b.dataset.player))
+  );
+
+  paintWheel($("p1wheel"));
+  paintWheel($("p2wheel"));
+</script>
+</body>
+</html>
